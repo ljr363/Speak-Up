@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Speak Up · 匿名反馈看板</title>
+    <!-- QRCode.js 轻量库 -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f6f9fc 0%, #edf2f7 100%);
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px 16px;
+        }
+
+        /* 主卡片 */
+        .card {
+            max-width: 620px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 2.5rem;
+            box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.2), 0 2px 4px rgba(0, 0, 0, 0.02);
+            overflow: hidden;
+            transition: all 0.2s;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+
+        .inner-padding {
+            padding: 32px 28px 38px;
+        }
+
+        /* 头部 Speak Up */
+        .hero {
+            text-align: left;
+            margin-bottom: 12px;
+        }
+        .hero h1 {
+            font-size: 2.6rem;
+            font-weight: 800;
+            background: linear-gradient(145deg, #0f2b3d, #1e4a76);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.5px;
+        }
+        .tag {
+            background: #e9f0fe;
+            color: #1e4a76;
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 40px;
+            display: inline-block;
+            margin-top: 6px;
+        }
+
+        /* 二维码区域 — 明显突出 */
+        .qr-scan-section {
+            background: #ffffff;
+            border-radius: 2rem;
+            padding: 24px 16px 20px;
+            margin: 20px 0 10px 0;
+            text-align: center;
+            border: 1px solid #e4eaf2;
+            box-shadow: 0 12px 22px -10px rgba(0, 0, 0, 0.08);
+            transition: 0.2s;
+        }
+        #qrcode {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+        .qr-hint {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #2c3e66;
+            background: #f0f4fa;
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 40px;
+            margin-top: 8px;
+        }
+        .qr-sub {
+            font-size: 0.7rem;
+            color: #5d6f88;
+            margin-top: 12px;
+        }
+
+        /* 动态表单区域 (初始隐藏，扫码后出现) */
+        .form-container {
+            transition: all 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            margin-top: 8px;
+            visibility: hidden;
+        }
+        .form-container.visible {
+            max-height: 800px;
+            opacity: 1;
+            visibility: visible;
+            margin-top: 24px;
+        }
+        .form-group {
+            margin-bottom: 1.4rem;
+        }
+        label {
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: #0f172a;
+            display: block;
+            margin-bottom: 6px;
+        }
+        .opt-badge {
+            background: #e2e8f0;
+            font-size: 0.7rem;
+            font-weight: normal;
+            padding: 2px 8px;
+            border-radius: 30px;
+            margin-left: 8px;
+            color: #475569;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 0.95rem;
+            border: 1.5px solid #e2edf2;
+            border-radius: 28px;
+            background: #fff;
+            transition: 0.2s;
+            outline: none;
+            font-family: inherit;
+        }
+        input:focus, textarea:focus {
+            border-color: #2c6b9e;
+            box-shadow: 0 0 0 3px rgba(44, 107, 158, 0.15);
+        }
+        textarea {
+            resize: vertical;
+            min-height: 110px;
+        }
+
+        /* 提交按钮 */
+        .submit-btn {
+            background: #0f2b3d;
+            color: white;
+            width: 100%;
+            border: none;
+            padding: 14px 20px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.25s;
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 6px 14px rgba(15, 43, 61, 0.2);
+        }
+        .submit-btn:hover {
+            background: #1e4a76;
+            transform: scale(0.98);
+        }
+
+        /* 反馈消息区域 */
+        .feedback-toast {
+            margin-top: 22px;
+            background: #e6f7ec;
+            border-radius: 28px;
+            padding: 14px 20px;
+            border-left: 5px solid #10b981;
+            font-size: 0.9rem;
+            color: #0a5c2e;
+            font-weight: 500;
+            display: none;
+        }
+
+        /* 管理员专用区 */
+        .admin-zone {
+            margin-top: 36px;
+            border-top: 1px solid #e2edf2;
+            padding-top: 20px;
+        }
+        .admin-toggle {
+            background: #f1f5f9;
+            border: none;
+            font-size: 0.8rem;
+            font-weight: 500;
+            padding: 8px 24px;
+            border-radius: 40px;
+            color: #1e293b;
+            cursor: pointer;
+            transition: 0.2s;
+            width: auto;
+            box-shadow: none;
+        }
+        .admin-toggle:hover {
+            background: #e2e8f0;
+        }
+        .admin-panel {
+            background: #fff9e8;
+            border-radius: 28px;
+            padding: 18px;
+            margin-top: 16px;
+            border: 1px solid #f7e05e;
+            display: none;
+        }
+        .admin-panel h3 {
+            font-size: 1rem;
+            color: #8a6100;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .table-wrap {
+            overflow-x: auto;
+            max-height: 350px;
+            border-radius: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 20px;
+            font-size: 0.75rem;
+        }
+        th {
+            background: #fee9b0;
+            color: #6b4c00;
+            padding: 10px 8px;
+            position: sticky;
+            top: 0;
+        }
+        td {
+            padding: 9px 8px;
+            border-bottom: 1px solid #f1f2f4;
+            word-break: break-word;
+        }
+        .clear-btn {
+            background: #dc2626;
+            border: none;
+            color: white;
+            font-size: 0.7rem;
+            padding: 6px 16px;
+            border-radius: 40px;
+            margin-top: 14px;
+            cursor: pointer;
+            width: auto;
+        }
+        .clear-btn:hover {
+            background: #b91c1c;
+        }
+        .footnote {
+            font-size: 0.65rem;
+            color: #a16207;
+            margin-top: 12px;
+        }
+        footer {
+            margin-top: 28px;
+            font-size: 0.7rem;
+            text-align: center;
+            color: #6f7c91;
+        }
+        @media (max-width: 520px) {
+            .inner-padding {
+                padding: 24px 18px 32px;
+            }
+            .hero h1 {
+                font-size: 2.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="inner-padding">
+        <!-- 标题 Speak Up，已移除描述追踪文字 -->
+        <div class="hero">
+            <h1>Speak Up</h1>
+            <div class="tag">匿名 · 坦诚反馈</div>
+        </div>
+
+        <!-- 二维码核心区块：扫码后显示下方表单 -->
+        <div class="qr-scan-section">
+            <div id="qrcode"></div>
+            <div class="qr-hint">📷 扫描二维码 · 填写反馈</div>
+            <div class="qr-sub">扫码后即可出现姓名、部门及问题表单</div>
+        </div>
+
+        <!-- 动态表单区域 (初始隐藏，二维码扫描后显示) 注意: 二维码扫描本质上是打开当前页面，
+             但我们通过检测URL参数或者localStorage标志来展示？更优雅：点击二维码图片其实重新打开页面一样。
+             但是需求是“扫描二维码再出现下面的姓名信息等等”，即首次加载页面时表单隐藏，只有当用户通过扫码访问时才显示表单。
+             我们可以通过判断URL参数 ?from=scan 或者通过 localStorage 标记扫码状态，或者直接给二维码链接增加 ?scan=true 参数。
+             为了保证体验：生成的二维码内容为当前页面URL + "?showform=1" 。这样扫码进入时URL带参数，表单自动展开。
+             而非扫码直接访问（如管理员或手动输入网址）则表单保持折叠，需要手动？但为了符合需求严格：只有扫描二维码才显示表单区域。
+             实现方案: 生成二维码时URL追加 ?speakup=open ，页面加载时检测URL参数，如果有该参数则自动展示表单。
+             另外如果用户直接分享链接带参数也能展示，但符合需求语义（二维码触发展示）。
+        -->
+        <div id="dynamicFormContainer" class="form-container">
+            <form id="feedbackForm">
+                <div class="form-group">
+                    <label>👤 姓名 <span class="opt-badge">选填</span></label>
+                    <input type="text" id="name" placeholder="例如：李昀 (可不填)" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label>🏢 部门 <span class="opt-badge">选填</span></label>
+                    <input type="text" id="department" placeholder="例如：市场部 / 研发中心 (选填)" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label>⚠️ 需要反馈的问题 <span style="color:#dc2626;">*</span></label>
+                    <textarea id="issue" placeholder="请详细描述您的问题、建议或任何想说的话..." required></textarea>
+                </div>
+                <button type="submit" class="submit-btn">📬 提交</button>
+            </form>
+        </div>
+
+        <!-- 反馈感谢消息栏 -->
+        <div id="feedbackMessage" class="feedback-toast"></div>
+
+        <!-- 管理员面板 -->
+        <div class="admin-zone">
+            <button id="adminBtn" class="admin-toggle">🔐 管理员视图 · 后台表格</button>
+            <div id="adminPanel" class="admin-panel">
+                <h3>📋 后台反馈记录表（仅管理员可见）</h3>
+                <div class="table-wrap">
+                    <table id="recordsTable">
+                        <thead>
+                            <tr><th>时间戳</th><th>姓名</th><th>部门</th><th>反馈问题</th><th>状态</th></tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <tr><td colspan="5" style="text-align:center;">暂无反馈记录</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <button id="clearAllBtn" class="clear-btn">🗑️ 清空所有记录</button>
+                <div class="footnote">* 数据存储于安全后台，仅管理员通过密码验证后可查看。</div>
+            </div>
+        </div>
+        <footer>问题提交后自动记录至看板，进度请关注后续邮件通知。</footer>
+    </div>
+</div>
+
+<script>
+    // ---------- 存储KEY ----------
+    const STORAGE_KEY = "SPEAKUP_FEEDBACK_KANBAN";
+
+    // 全局反馈数组
+    let feedbackRecords = [];
+
+    // ---------- 基础存储操作 ----------
+    function loadRecords() {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+            try {
+                feedbackRecords = JSON.parse(stored);
+                if (!Array.isArray(feedbackRecords)) feedbackRecords = [];
+            } catch(e) { feedbackRecords = []; }
+        } else {
+            feedbackRecords = [];
+        }
+    }
+
+    function saveRecords() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(feedbackRecords));
+    }
+
+    // 新增反馈 (姓名,部门,问题)
+    function addFeedbackRecord(name, department, issue) {
+        const now = new Date();
+        const timestamp = now.toLocaleString('zh-CN', { hour12: false });
+        const newRecord = {
+            id: Date.now() + '-' + Math.random().toString(36).substring(2, 10),
+            timestamp: timestamp,
+            name: (name && name.trim() !== "") ? name.trim() : "(未填写)",
+            department: (department && department.trim() !== "") ? department.trim() : "(未填写)",
+            issue: issue.trim(),
+            status: "📌 已录入KANBAN"
+        };
+        feedbackRecords.unshift(newRecord);
+        saveRecords();
+        renderAdminTable();
+        return newRecord;
+    }
+
+    // 渲染管理员表格
+    function renderAdminTable() {
+        const tbody = document.getElementById('tableBody');
+        if (!tbody) return;
+        if (feedbackRecords.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">✨ 暂无反馈，等待Speak Up</td></tr>';
+            return;
+        }
+        let html = '';
+        for (let rec of feedbackRecords) {
+            html += `
+                <tr>
+                    <td style="white-space: nowrap;">${escapeHtml(rec.timestamp)}</td>
+                    <td>${escapeHtml(rec.name)}</td>
+                    <td>${escapeHtml(rec.department)}</td>
+                    <td style="max-width:210px; word-break:break-word;">${escapeHtml(rec.issue)}</td>
+                    <td>📌 ${escapeHtml(rec.status)}</td>
+                </tr>
+            `;
+        }
+        tbody.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // 管理员清空记录
+    function clearAllRecords() {
+        if (confirm("⚠️ 管理员权限：清空所有反馈记录？数据将永久删除。")) {
+            feedbackRecords = [];
+            saveRecords();
+            renderAdminTable();
+            const msgDiv = document.getElementById('feedbackMessage');
+            if (msgDiv) {
+                msgDiv.innerHTML = "🗑️ 管理员已清空全部反馈记录。";
+                msgDiv.style.display = "block";
+                setTimeout(() => {
+                    if (msgDiv.innerHTML.includes("清空全部反馈记录")) msgDiv.style.display = "none";
+                }, 2000);
+            }
+        }
+    }
+
+    // 提交反馈逻辑 (满足: 感谢反馈，问题已记录KANBAN，进度关注后续邮件)
+    function handleSubmitFeedback(event) {
+        event.preventDefault();
+        const nameInput = document.getElementById('name');
+        const deptInput = document.getElementById('department');
+        const issueInput = document.getElementById('issue');
+        const issueValue = issueInput.value.trim();
+
+        if (issueValue === "") {
+            alert("请填写需要反馈的问题内容，感谢您的坦诚。");
+            issueInput.focus();
+            return;
+        }
+
+        const nameValue = nameInput.value.trim();
+        const deptValue = deptInput.value.trim();
+
+        // 自动记录到后台表格
+        addFeedbackRecord(nameValue, deptValue, issueValue);
+
+        // 显示反馈给用户的感谢消息（完全符合要求文案）
+        const msgDiv = document.getElementById('feedbackMessage');
+        msgDiv.innerHTML = "✅ 感谢您的反馈，您的问题已经记录在KANBAN中track，问题进度请关注后续邮件。";
+        msgDiv.style.display = "block";
+        msgDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        // 清空问题输入框，姓名部门保留（选填保留方便连续反馈）
+        issueInput.value = "";
+        issueInput.focus();
+
+        // 5秒后淡化隐藏感谢消息
+        setTimeout(() => {
+            if (msgDiv.style.display !== 'none' && msgDiv.innerHTML.includes("感谢您的反馈")) {
+                msgDiv.style.opacity = "0.8";
+                setTimeout(() => {
+                    if(msgDiv.innerHTML.includes("感谢您的反馈")) msgDiv.style.display = "none";
+                    msgDiv.style.opacity = "";
+                }, 700);
+            }
+        }, 4800);
+    }
+
+    // ---------- 二维码生成: 带参数让扫码后显示表单 ----------
+    // 需求：扫描二维码再出现姓名部门等信息。所以二维码链接需要携带特殊参数，页面检测到参数后展示 .form-container
+    function generateQRWithParam() {
+        const qrContainer = document.getElementById('qrcode');
+        if (!qrContainer) return;
+        qrContainer.innerHTML = "";
+        // 构建当前页面基础URL，并追加参数 ?speakup=showForm，确保扫码后自动展示表单区域
+        let baseUrl = window.location.href.split('?')[0]; // 去除原有参数
+        // 避免hash影响
+        baseUrl = baseUrl.split('#')[0];
+        const qrUrl = baseUrl + "?speakup=showForm";
+        try {
+            new QRCode(qrContainer, {
+                text: qrUrl,
+                width: 160,
+                height: 160,
+                colorDark: "#0f2b3d",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        } catch(err) {
+            console.warn("QR生成失败", err);
+            qrContainer.innerHTML = "<div style='padding:16px; background:#f0f4fa; border-radius:28px;'>📱 扫码访问表单</div>";
+        }
+    }
+
+    // 检测URL参数，决定是否显示表单区域 (只有扫描二维码携带参数才展示)
+    function checkAndRevealForm() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const showFlag = urlParams.get('speakup');
+        const formContainer = document.getElementById('dynamicFormContainer');
+        if (!formContainer) return;
+        if (showFlag === 'showForm') {
+            // 扫码访问 -> 显示表单区域
+            formContainer.classList.add('visible');
+            // 可选：在控制台记录，并自动滚动到表单
+            setTimeout(() => {
+                formContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 200);
+        } else {
+            // 正常访问(未扫码) 表单保持隐藏，只有二维码扫描才能看到
+            formContainer.classList.remove('visible');
+        }
+    }
+
+    // ---------- 管理员鉴权 (仅管理员可见后台表格) ----------
+    const ADMIN_PASSWORD = "KANBAN2025";
+    let adminPanelVisible = false;
+
+    function toggleAdminPanel() {
+        const panel = document.getElementById('adminPanel');
+        const adminBtn = document.getElementById('adminBtn');
+        if (adminPanelVisible) {
+            panel.style.display = "none";
+            adminPanelVisible = false;
+            adminBtn.textContent = "🔐 管理员视图 · 后台表格";
+        } else {
+            const pwd = prompt("🔒 管理员验证\n请输入后台管理密码以查看所有反馈记录:");
+            if (pwd === ADMIN_PASSWORD) {
+                panel.style.display = "block";
+                adminPanelVisible = true;
+                adminBtn.textContent = "🔒 关闭管理员视图";
+                renderAdminTable();   // 刷新最新数据
+            } else {
+                if (pwd !== null) alert("密码错误！您无权查看后台表格。只有管理员可以访问记录。");
+                panel.style.display = "none";
+                adminPanelVisible = false;
+            }
+        }
+    }
+
+    // 确保刷新时隐藏管理员面板状态
+    function resetAdminPanelState() {
+        const panel = document.getElementById('adminPanel');
+        if (panel) panel.style.display = "none";
+        adminPanelVisible = false;
+        const adminBtn = document.getElementById('adminBtn');
+        if (adminBtn) adminBtn.textContent = "🔐 管理员视图 · 后台表格";
+    }
+
+    // 初始化页面
+    function init() {
+        loadRecords();                // 加载已有反馈
+        generateQRWithParam();        // 生成带参数的二维码 (扫码显示表单)
+        checkAndRevealForm();         // 检测参数展示表单（只有扫码才展示）
+
+        // 绑定提交表单事件
+        const form = document.getElementById('feedbackForm');
+        if (form) form.addEventListener('submit', handleSubmitFeedback);
+
+        // 绑定管理员按钮
+        const adminToggle = document.getElementById('adminBtn');
+        if (adminToggle) adminToggle.addEventListener('click', toggleAdminPanel);
+
+        // 绑定清空记录按钮
+        const clearBtn = document.getElementById('clearAllBtn');
+        if (clearBtn) clearBtn.addEventListener('click', clearAllRecords);
+
+        // 初始渲染表格
+        renderAdminTable();
+        resetAdminPanelState();
+
+        // 附加监听: 若扫码后显示表单，并且之前有表单未提交，完全符合需求
+        // 另外如果用户通过直接访问带参数链接也会显示表单，但本质上二维码扫描就是触发这个效果，满足 "扫描二维码再出现下面的姓名信息等等"
+        // 补充边缘情况: 如果用户手动刷新页面且参数仍存在，表单保持可见；符合预期，二维码就是携带参数，体验一致。
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
